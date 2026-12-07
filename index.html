@@ -605,7 +605,7 @@ b.warn{color:#ffb347}
 
 <script>
 'use strict';
-const KEY = 'entreno.v1', VERSION = '9.4';
+const KEY = 'entreno.v1', VERSION = '9.5';
 const $ = s => document.querySelector(s);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2112,14 +2112,14 @@ const MOB = [
     items: [
       { n: 'Isquiotibiales acostado', dose: '2 × 45 s por pierna', t: 45, side: 1, ph: 'leg-up-hamstring-stretch', how: 'Acostado, subí una pierna estirada y tirá de atrás del muslo (o con una toalla en el pie). La otra pierna estirada en el piso.' },
       { n: 'Flexores de cadera arrodillado', dose: '2 × 45 s por pierna', t: 45, side: 1, ph: 'kneeling-hip-flexor', how: 'En estocada con la rodilla de atrás apoyada, apretá el glúteo de esa pierna y llevá la cadera adelante. Torso derecho.' },
-      { n: 'Apertura sentado (aductores)', dose: '2 × 45 s', t: 45, ph: 'the-straddle', how: 'Sentado con las piernas abiertas todo lo que puedas, inclinate adelante con la espalda recta. Es clave para la patada circular.' },
+      { n: 'Apertura (aductores)', dose: '2 × 45 s', t: 45, ph: 'the-straddle', how: '<b>Nivel 1, si se te encorva la espalda sentado:</b> acostado boca arriba con la cola pegada a la pared y las piernas abiertas apoyadas en la pared; la gravedad hace el trabajo y la espalda queda apoyada. <b>Nivel 2:</b> sentado arriba de un almohadón o escalón, rodillas apenas flexionadas, manos atrás para sostenerte; llevá el ombligo hacia adelante sin buscar llegar lejos. <b>Nivel 3 (la foto):</b> sentado en el piso, piernas estiradas y espalda recta. Es clave para la patada circular.' },
       { n: 'Glúteo en figura 4', dose: '2 × 45 s por lado', t: 45, side: 1, ph: 'ankle-on-the-knee', how: 'Acostado, tobillo sobre la rodilla contraria y tirá de esa pierna hacia el pecho. Estira glúteo y rotadores de cadera.' }] },
   { id: 'ctl', name: 'Control y equilibrio', sub: 'Fuerza para patear alto y estabilidad', min: 15, goal: 2, ico: ['shield', 'violet'],
     why: 'Para patear alto y controlado no alcanza con flexibilidad: hace falta fuerza con la pierna arriba y estabilidad en la pierna de apoyo. Ideal después de tus días de pierna.',
     items: [
       { n: 'Pierna arriba sostenida', dose: '3 × 5 s por pierna, adelante y al costado', t: 5, side: 1, how: 'De pie sin agarrarte, subí la pierna estirada lo más alto que puedas con fuerza (no balanceando) y mantenela. Si perdés el equilibrio, apoyá una mano.' },
       { n: 'Recámara sostenida', dose: '3 × 10 s por pierna', t: 10, side: 1, ph: 'standing-hip-circles', how: 'En guardia, rodilla arriba en posición de patear, cadera girada. Mantené sin moverte.' },
-      { n: 'Patada en cámara lenta', dose: '3 × 4 por pierna', how: 'Subí, extendé y volvé en 5 segundos sin apoyar el pie. Calidad antes que altura.' },
+      { n: 'Patadas desde la recámara', dose: '3 × 6 por pierna', how: 'En guardia, subí a la recámara y, sin bajar la rodilla, extendé y flexioná la pierna como patadas cortas. La rodilla se queda a la misma altura todo el tiempo. Al principio apoyá una mano en la pared; cuando te salga estable, sin apoyo.' },
       { n: 'Peso muerto a una pierna', dose: '3 × 8 por pierna', ph: 'one-legged-deadlift', how: 'Con una mancuerna, inclinate desde la cadera llevando la otra pierna atrás. Estabilidad de la pierna de apoyo y femorales.' },
       { n: 'Flexión de cadera con polea o banda', dose: '3 × 10 por pierna', ph: 'hip-flexion-with-band', how: 'Polea o banda en el tobillo, subí la rodilla (o la pierna estirada) contra la resistencia. Es la fuerza que usás para levantar la patada.' },
       { n: 'Equilibrio en una pierna', dose: '3 × 30 s por pierna', t: 30, side: 1, how: 'Progresión: ojos abiertos → ojos cerrados → sobre un almohadón → en puntas de pie.' }] }];
