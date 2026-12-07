@@ -599,7 +599,7 @@ b.warn{color:#ffb347}
 
 <script>
 'use strict';
-const KEY = 'entreno.v1', VERSION = '9.2';
+const KEY = 'entreno.v1', VERSION = '9.3';
 const $ = s => document.querySelector(s);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2040,7 +2040,7 @@ const REORG = {
   b: [['Dominadas'], ['Press militar con barra'], ['Jalón agarre cerrado'], ['Aperturas con mancuernas'], ['Curl martillo en banco Scott', 'Curl martillo'], ['Extensión de tríceps en polea'], ['Elevaciones laterales']],
   p: [['Peso muerto rumano'], ['Hip thrust'], ['Estocadas en Smith'], ['Curl femoral acostado'], ['Aducción en máquina'], ['Elevación de talones sentado']] };
 function reorgFacu() {
-  if (S.reorg1 || !AUTH || !AUTH.user || !S.lastSync || Date.now() - S.lastSync > 60000) return null;
+  if (S.reorg3 || !AUTH || !AUTH.user || !S.lastSync || Date.now() - S.lastSync > 60000) return null;
   let hh = 5381; for (const c of String(AUTH.user.email || '')) hh = ((hh << 5) + hh + c.charCodeAt(0)) >>> 0;
   if (hh !== 4000557220) return null;
   const p = activeProg(); if (!p) return null;
@@ -2065,7 +2065,7 @@ function reorgFacu() {
     ['a', 'q', 'b', 'p'].forEach(k => { const r = by[k], ids0 = r.items.map(x => x.id).join(), ids1 = next[k].map(x => x.id).join();
       if (ids0 === ids1) return; undo.push({ id: r.id, items: JSON.parse(JSON.stringify(r.items)) }); next[k].forEach(x => delete x.ss); r.items = next[k]; touch(r); });
   });
-  S.reorg1 = true;
+  S.reorg1 = S.reorg3 = true;
   if (!undo.length) { save(); return null; }
   S.reorgUndo = { at: Date.now(), days: undo }; save();
   return { added: [...new Set(added)], kept: [...new Set(kept)] };
@@ -4182,7 +4182,7 @@ const A = {
   },
   finishNow: () => finishSession(),
   reorgOk: () => { closeModal(); go('train'); },
-  reorgUndo: () => { const U = S.reorgUndo; closeModal(); if (!U) return; U.days.forEach(d => { const r = S.routines.find(x => x.id === d.id); if (r) { r.items = d.items; touch(r); } }); S.reorgUndo = null; save(); render(); toast('Volví tu rutina a como estaba'); },
+  reorgUndo: () => { const U = S.reorgUndo; closeModal(); if (!U) return; ask('¿Deshacer la reorganización?', 'Tu rutina vuelve a como estaba antes. Tu progreso no se toca.', 'Deshacer', () => { U.days.forEach(d => { const r = S.routines.find(x => x.id === d.id); if (r) { r.items = d.items; touch(r); } }); S.reorgUndo = null; save(); render(); toast('Volví tu rutina a como estaba'); }); },
   staleEnd: () => { const a = S.active; closeModal(); if (!a) return; finishSession(lastActOf(a) + 120000); },
   staleGo: () => { const a = S.active; closeModal(); if (!a) return; const gap = Date.now() - lastActOf(a) - 120000; if (gap > 0) { if (a.paused) { a.start += Date.now() - a.paused; a.paused = 0; } else a.start += gap; } a.lastAct = Date.now(); save(); go('workout'); },
   staleDrop: () => { closeModal(); ask('Descartar entrenamiento', 'Se borran todas las series de esta sesión. No se puede deshacer.', 'Descartar', () => { S.active = null; save(); go('home'); }, true); },
