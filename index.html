@@ -599,7 +599,7 @@ b.warn{color:#ffb347}
 
 <script>
 'use strict';
-const KEY = 'entreno.v1', VERSION = '9.1';
+const KEY = 'entreno.v1', VERSION = '9.2';
 const $ = s => document.querySelector(s);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1063,7 +1063,8 @@ async function syncNow() {
       body: JSON.stringify({ user_id: AUTH.user.id, data: S, updated_at: new Date().toISOString() }) });
     if (!w.ok) throw new Error('escritura ' + w.status);
     syncErr = ''; setSync('ok');
-    let ro = null; try { ro = reorgFacu(); } catch (e) {} if (ro) setTimeout(() => { if (R.view !== 'workout') { render(); reorgNotice(ro); } }, 400);
+    let ro = null; try { ro = reorgFacu(); } catch (e) {}
+    try { if (reorgNoAbs()) setTimeout(() => { if (R.view !== 'workout') { render(); toast('Saqué los abdominales de tu rutina', false, 3500); } }, 400); } catch (e) {} if (ro) setTimeout(() => { if (R.view !== 'workout') { render(); reorgNotice(ro); } }, 400);
     const changed = JSON.stringify(Object.assign({}, S, { lastSync: 0 })) !== JSON.stringify(Object.assign({}, JSON.parse(before), { lastSync: 0 }));
     if (changed && !['workout', 'edit', 'log', 'welcome'].includes(R.view)) { const y = window.scrollY; render(); window.scrollTo(0, y); }
   } catch (e) {
@@ -2035,9 +2036,9 @@ function seedBio() {
 // Mueve los mismos ejercicios que ya tenías (con sus series, repeticiones y pesos); tu fase, semana e historial no se tocan.
 const REORG = {
   a: [['Press inclinado con barra'], ['Remo en T'], ['Fondos en paralelas'], ['Face pull'], ['Curl bayesian en polea'], ['Extensión de tríceps sobre la cabeza'], ['Elevaciones laterales en polea']],
-  q: [['Sentadilla hack'], ['Sentadilla búlgara'], ['Camilla de cuádriceps'], ['Curl femoral sentado'], ['Abducción en máquina'], ['Elevación de talones unilateral con mancuerna', 'Elevación de talones de pie'], ['Crunch en polea']],
+  q: [['Sentadilla hack'], ['Sentadilla búlgara'], ['Camilla de cuádriceps'], ['Curl femoral sentado'], ['Abducción en máquina'], ['Elevación de talones unilateral con mancuerna', 'Elevación de talones de pie']],
   b: [['Dominadas'], ['Press militar con barra'], ['Jalón agarre cerrado'], ['Aperturas con mancuernas'], ['Curl martillo en banco Scott', 'Curl martillo'], ['Extensión de tríceps en polea'], ['Elevaciones laterales']],
-  p: [['Peso muerto rumano'], ['Hip thrust'], ['Estocadas en Smith'], ['Curl femoral acostado'], ['Aducción en máquina'], ['Elevación de talones sentado'], ['Elevación de piernas colgado']] };
+  p: [['Peso muerto rumano'], ['Hip thrust'], ['Estocadas en Smith'], ['Curl femoral acostado'], ['Aducción en máquina'], ['Elevación de talones sentado']] };
 function reorgFacu() {
   if (S.reorg1 || !AUTH || !AUTH.user || !S.lastSync || Date.now() - S.lastSync > 60000) return null;
   let hh = 5381; for (const c of String(AUTH.user.email || '')) hh = ((hh << 5) + hh + c.charCodeAt(0)) >>> 0;
@@ -2068,6 +2069,16 @@ function reorgFacu() {
   if (!undo.length) { save(); return null; }
   S.reorgUndo = { at: Date.now(), days: undo }; save();
   return { added: [...new Set(added)], kept: [...new Set(kept)] };
+}
+// Facu no quiere abdominales en la rutina (los hace en clase): se sacan si la reorganización ya los había agregado
+function reorgNoAbs() {
+  if (S.reorg2 || !S.reorg1 || !AUTH || !AUTH.user || !S.lastSync || Date.now() - S.lastSync > 60000) return false;
+  let hh = 5381; for (const c of String(AUTH.user.email || '')) hh = ((hh << 5) + hh + c.charCodeAt(0)) >>> 0;
+  if (hh !== 4000557220) return false;
+  const bad = ['crunch en polea', 'elevacion de piernas colgado'], p = activeProg(); let n = 0;
+  if (p) p.phases.forEach(ph => ph.days.forEach(id => { const r = S.routines.find(x => x.id === id); if (!r) return;
+    const k = r.items.length; r.items = r.items.filter(it => !bad.includes(norm((exById(it.exerciseId) || {}).name || ''))); if (r.items.length !== k) { n += k - r.items.length; touch(r); } }));
+  S.reorg2 = true; save(); return n > 0;
 }
 function reorgNotice(res) {
   openModal(`<div class="t" style="font-size:19px">Tu rutina está reorganizada</div>
