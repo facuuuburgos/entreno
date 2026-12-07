@@ -599,7 +599,7 @@ b.warn{color:#ffb347}
 
 <script>
 'use strict';
-const KEY = 'entreno.v1', VERSION = '9.0';
+const KEY = 'entreno.v1', VERSION = '9.1';
 const $ = s => document.querySelector(s);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1063,6 +1063,7 @@ async function syncNow() {
       body: JSON.stringify({ user_id: AUTH.user.id, data: S, updated_at: new Date().toISOString() }) });
     if (!w.ok) throw new Error('escritura ' + w.status);
     syncErr = ''; setSync('ok');
+    let ro = null; try { ro = reorgFacu(); } catch (e) {} if (ro) setTimeout(() => { if (R.view !== 'workout') { render(); reorgNotice(ro); } }, 400);
     const changed = JSON.stringify(Object.assign({}, S, { lastSync: 0 })) !== JSON.stringify(Object.assign({}, JSON.parse(before), { lastSync: 0 }));
     if (changed && !['workout', 'edit', 'log', 'welcome'].includes(R.view)) { const y = window.scrollY; render(); window.scrollTo(0, y); }
   } catch (e) {
@@ -2030,6 +2031,53 @@ function seedBio() {
   if (!S.profile.height) S.profile.height = 168;
   S.bioSeed = true; save();
 }
+// Reorganización de tu rutina (diciembre 2026): ejercicios repartidos para que cada día tenga una carga parecida y nada compita con lo siguiente.
+// Mueve los mismos ejercicios que ya tenías (con sus series, repeticiones y pesos); tu fase, semana e historial no se tocan.
+const REORG = {
+  a: [['Press inclinado con barra'], ['Remo en T'], ['Fondos en paralelas'], ['Face pull'], ['Curl bayesian en polea'], ['Extensión de tríceps sobre la cabeza'], ['Elevaciones laterales en polea']],
+  q: [['Sentadilla hack'], ['Sentadilla búlgara'], ['Camilla de cuádriceps'], ['Curl femoral sentado'], ['Abducción en máquina'], ['Elevación de talones unilateral con mancuerna', 'Elevación de talones de pie'], ['Crunch en polea']],
+  b: [['Dominadas'], ['Press militar con barra'], ['Jalón agarre cerrado'], ['Aperturas con mancuernas'], ['Curl martillo en banco Scott', 'Curl martillo'], ['Extensión de tríceps en polea'], ['Elevaciones laterales']],
+  p: [['Peso muerto rumano'], ['Hip thrust'], ['Estocadas en Smith'], ['Curl femoral acostado'], ['Aducción en máquina'], ['Elevación de talones sentado'], ['Elevación de piernas colgado']] };
+function reorgFacu() {
+  if (S.reorg1 || !AUTH || !AUTH.user || !S.lastSync || Date.now() - S.lastSync > 60000) return null;
+  let hh = 5381; for (const c of String(AUTH.user.email || '')) hh = ((hh << 5) + hh + c.charCodeAt(0)) >>> 0;
+  if (hh !== 4000557220) return null;
+  const p = activeProg(); if (!p) return null;
+  const kind = r => { const n = norm(r.name); return /torso\s*a\b/.test(n) ? 'a' : /torso\s*b\b/.test(n) ? 'b' : /cuadri/.test(n) ? 'q' : /posterior/.test(n) ? 'p' : null; };
+  const exByName = n => { let e = S.exercises.find(x => norm(x.name) === norm(n)); if (!e) { const l = LIB.find(x => x[0] === n); if (!l) return null; e = { id: uid(), name: l[0], muscle: l[1], unilateral: !!l[2], custom: false }; S.exercises.push(e); }
+    if (e.archived) e.archived = false; return e; };
+  const undo = [], added = [], kept = [];
+  p.phases.forEach(ph => {
+    const days = ph.days.map(id => S.routines.find(r => r.id === id)).filter(r => r && !r.archived), by = {};
+    days.forEach(r => { const k = kind(r); if (k && !by[k]) by[k] = r; });
+    if (!by.a || !by.b || !by.q || !by.p) return;
+    const pool = []; ['a', 'q', 'b', 'p'].forEach(k => by[k].items.forEach(it => pool.push({ it, from: k })));
+    const nameOf = it => norm((exById(it.exerciseId) || {}).name || '');
+    const t = tplOf(ph), next = {};
+    ['a', 'q', 'b', 'p'].forEach(k => { next[k] = REORG[k].map(cands => {
+      for (const c of cands) { const i = [...pool.keys()].sort((x, y) => (pool[y].from === k) - (pool[x].from === k)).find(j => nameOf(pool[j].it) === norm(c)); if (i != null) return pool.splice(i, 1)[0].it; }
+      const e = exByName(cands[0]); if (!e) return null; const ref = by[k].items.find(x => isIso(x.exerciseId)) || by[k].items[0] || {};
+      const v = (ph.type && ph.type !== 'cu' ? tplVals(t, ph.type, e.id) : null) || { sets: 3, repMin: 10, repMax: 15, rest: 90, pct: null, rir: ref.rir ?? null };
+      added.push(e.name); return Object.assign({ id: uid(), exerciseId: e.id, notes: '' }, v); }).filter(Boolean); });
+    // Lo que no estaba en la propuesta no se borra: queda al final de su día
+    pool.forEach(({ it, from }) => { next[from].push(it); kept.push((exById(it.exerciseId) || {}).name); });
+    ['a', 'q', 'b', 'p'].forEach(k => { const r = by[k], ids0 = r.items.map(x => x.id).join(), ids1 = next[k].map(x => x.id).join();
+      if (ids0 === ids1) return; undo.push({ id: r.id, items: JSON.parse(JSON.stringify(r.items)) }); next[k].forEach(x => delete x.ss); r.items = next[k]; touch(r); });
+  });
+  S.reorg1 = true;
+  if (!undo.length) { save(); return null; }
+  S.reorgUndo = { at: Date.now(), days: undo }; save();
+  return { added: [...new Set(added)], kept: [...new Set(kept)] };
+}
+function reorgNotice(res) {
+  openModal(`<div class="t" style="font-size:19px">Tu rutina está reorganizada</div>
+    <p class="mu" style="margin-top:8px;line-height:1.5">Reacomodé los ejercicios en tus 4 días para que cada uno tenga una carga parecida y ninguno le arruine el siguiente. Tus pesos, tu historial y la semana de tu fase siguen igual: cada ejercicio conserva sus series y repeticiones.</p>
+    ${res.added.length ? `<p class="sm" style="margin-top:10px"><b>Nuevos:</b> ${res.added.map(esc).join(', ')}</p>` : ''}
+    ${res.kept.length ? `<p class="sm" style="margin-top:6px"><b>No estaban en la propuesta y los dejé al final de su día:</b> ${res.kept.map(esc).join(', ')}</p>` : ''}
+    <button class="big pri" data-a="reorgOk" style="margin-top:14px">Ver mi rutina</button>
+    <button class="big ghost" data-a="reorgUndo" style="margin-top:8px">Deshacer</button>`);
+}
+
 /* ---------- Navegación ---------- */
 let R = { view: S.active ? 'workout' : (cloudOn() && !AUTH && !S.skipWelcome ? 'welcome' : 'home'), id: null, from: 'home' };
 let draft = null, editHist = false, peek = false, metric = 'ent', fresh = null;
@@ -4122,6 +4170,8 @@ const A = {
     ask('Terminar entrenamiento', `${dn} series completadas.${pend ? ` Las ${pend} pendientes no se guardarán.` : ''}${late ? ` Como hubo mucho tiempo sin actividad, lo cierro a las ${fmtTime(re)}, después de tu última serie.` : ''}`, 'Terminar y guardar', () => finishSession());
   },
   finishNow: () => finishSession(),
+  reorgOk: () => { closeModal(); go('train'); },
+  reorgUndo: () => { const U = S.reorgUndo; closeModal(); if (!U) return; U.days.forEach(d => { const r = S.routines.find(x => x.id === d.id); if (r) { r.items = d.items; touch(r); } }); S.reorgUndo = null; save(); render(); toast('Volví tu rutina a como estaba'); },
   staleEnd: () => { const a = S.active; closeModal(); if (!a) return; finishSession(lastActOf(a) + 120000); },
   staleGo: () => { const a = S.active; closeModal(); if (!a) return; const gap = Date.now() - lastActOf(a) - 120000; if (gap > 0) { if (a.paused) { a.start += Date.now() - a.paused; a.paused = 0; } else a.start += gap; } a.lastAct = Date.now(); save(); go('workout'); },
   staleDrop: () => { closeModal(); ask('Descartar entrenamiento', 'Se borran todas las series de esta sesión. No se puede deshacer.', 'Descartar', () => { S.active = null; save(); go('home'); }, true); },
