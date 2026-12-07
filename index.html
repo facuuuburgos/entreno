@@ -586,6 +586,7 @@ b.warn{color:#ffb347}
 .mobhist{display:flex;gap:8px;align-items:flex-end;height:64px;margin-top:14px}.mobhist div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px}
 .mobhist i{display:block;width:100%;max-width:26px;min-height:3px;border-radius:6px;background:var(--s3)}.mobhist i.ok{background:var(--ac)}.mobhist span{font-size:11px;color:var(--mu)}
 .asstt{margin:4px 0 12px}
+.mobbar{height:6px;border-radius:99px;background:var(--s3);overflow:hidden}.mobbar i{display:block;height:100%;background:var(--ac);border-radius:99px}
 </style>
 </head>
 <body>
@@ -606,7 +607,7 @@ b.warn{color:#ffb347}
 
 <script>
 'use strict';
-const KEY = 'entreno.v1', VERSION = '9.6';
+const KEY = 'entreno.v1', VERSION = '9.7';
 const $ = s => document.querySelector(s);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2125,33 +2126,45 @@ const MOB = [
       { n: 'Flexión de cadera con polea o banda', dose: '3 × 10 por pierna', ph: 'hip-flexion-with-band', how: 'Polea o banda en el tobillo, subí la rodilla (o la pierna estirada) contra la resistencia. Es la fuerza que usás para levantar la patada.' },
       { n: 'Equilibrio en una pierna', dose: '3 × 30 s por pierna', t: 30, side: 1, how: 'Progresión: ojos abiertos → ojos cerrados → sobre un almohadón → en puntas de pie.' }] }];
 const mobLog = () => S.mob || (S.mob = []);
-const mobWeek = id => { const ws = weekStart(); return mobLog().filter(x => x.r === id && x.at >= ws).length; };
-const mobToday = id => mobLog().find(x => x.r === id && dayKey(x.at) === dayKey(Date.now()));
 const mobGoal = m => (S.settings.mobGoal || {})[m.id] || m.goal;
+// Cada ejercicio se registra por separado (un registro sin "x" es de antes: cuenta como la rutina completa)
+const mobKey = it => norm(it.n);
+const mobHit = (m, it, a, b) => mobLog().filter(x => x.r === m.id && (!x.x || x.x === mobKey(it)) && x.at >= a && x.at < b);
+const mobDays = (m, it, a, b) => new Set(mobHit(m, it, a, b).map(x => dayKey(x.at))).size;
+const dayA = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return +d; };
+const mobDoneToday = (m, it) => mobHit(m, it, dayA(), dayA() + 864e5).length > 0;
+function mobPct(m, a, b) { const g = mobGoal(m); return Math.round(m.items.reduce((s, it) => s + Math.min(mobDays(m, it, a, b), g), 0) / (g * m.items.length) * 100); }
+const mobWeekPct = m => mobPct(m, weekStart(), Infinity);
+const mobTodayN = m => m.items.filter(it => mobDoneToday(m, it)).length;
 function mobDots(n, g) { return `<span class="mobdots">${Array.from({ length: Math.max(g, n) }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`; }
 function mobCard() {
-  const rows = MOB.map(m => { const n = mobWeek(m.id), g = mobGoal(m);
-    return `<div class="exrow clickable" data-a="openMob" data-id="${m.id}"><div class="sp"><div style="font-weight:600">${m.name}${mobToday(m.id) ? ' <span class="badge ac" style="margin-left:4px">✓ Hoy</span>' : ''}</div><div class="mu sm">${m.sub} · ${m.min} min</div></div>
-      <div style="text-align:right">${mobDots(n, g)}<div class="mu sm" style="margin-top:3px">${n}/${g} esta semana</div></div></div>`; }).join('');
+  const rows = MOB.map(m => { const p = mobWeekPct(m), t = mobTodayN(m);
+    return `<div class="exrow clickable" data-a="openMob" data-id="${m.id}"><div class="sp"><div style="font-weight:600">${m.name}${t ? ` <span class="badge ac" style="margin-left:4px">✓ Hoy ${t}/${m.items.length}</span>` : ''}</div><div class="mu sm">${m.sub} · ${m.min} min</div></div>
+      <div style="text-align:right;min-width:86px"><div class="mobbar"><i style="width:${p}%"></i></div><div class="mu sm" style="margin-top:4px">${p}% de la semana</div></div></div>`; }).join('');
   return `<h2>Movilidad y patadas</h2><div class="card" style="padding:4px 18px">${rows}</div>`;
 }
 let mobT = null, mobChk = {};
+function mobDel(f) { const L = mobLog(), del = L.filter(f); if (!del.length) return; S.mob = L.filter(x => !del.includes(x)); S.deleted = [...(S.deleted || []), ...del.map(x => x.id)]; }
+// Si hoy había un registro viejo de "rutina completa", se convierte en uno por ejercicio para poder desmarcar de a uno
+function mobSplitLegacy(m) { const old = mobLog().filter(x => x.r === m.id && !x.x && x.at >= dayA()); if (!old.length) return; mobDel(x => old.includes(x));
+  m.items.forEach(it => mobLog().push({ id: uid(), r: m.id, x: mobKey(it), at: old[0].at, u: Date.now() })); }
 function vMob() {
-  const m = MOB.find(x => x.id === R.id) || MOB[0], n = mobWeek(m.id), g = mobGoal(m), td = mobToday(m.id), hist = [];
-  for (let k = 0; k < 6; k++) { const ws = addDays(weekStart(), -7 * k), we = addDays(ws, 7); hist.push(mobLog().filter(x => x.r === m.id && x.at >= ws && x.at < we).length); }
+  const m = MOB.find(x => x.id === R.id) || MOB[0], g = mobGoal(m), p = mobWeekPct(m), tN = mobTodayN(m), hist = [];
+  for (let k = 0; k < 6; k++) { const ws = addDays(weekStart(), -7 * k); hist.push(mobPct(m, ws, addDays(ws, 7))); }
   let h = `<div class="head"><button class="ghost" data-a="back">‹ Volver</button></div><div class="kicker">Movilidad y patadas</div><h1 style="margin-top:6px">${m.name}</h1>
     <p class="mu sm" style="margin-top:-6px">${m.sub} · ${m.items.length} ejercicios · ~${m.min} min</p>
-    <div class="card"><div class="row" style="align-items:center"><div class="sp"><div class="t" style="font-size:16px">Esta semana: ${n} de ${g}</div><div style="margin-top:6px">${mobDots(n, g)}</div></div>
+    <div class="card"><div class="row" style="align-items:center"><div class="sp"><div class="t" style="font-size:16px">Esta semana: ${p}%</div><div class="mobbar" style="margin-top:8px;max-width:180px"><i style="width:${p}%"></i></div><div class="mu sm" style="margin-top:6px">Meta: cada ejercicio ${g} ${g === 1 ? 'vez' : 'veces'} por semana</div></div>
       <div class="row" style="gap:6px;align-items:center"><button class="sm" data-a="mobGoal" data-id="${m.id}" data-k="-1" aria-label="Menos">−</button><span class="mu sm" style="min-width:52px;text-align:center">${g} por sem.</span><button class="sm" data-a="mobGoal" data-id="${m.id}" data-k="1" aria-label="Más">+</button></div></div>
       <div class="mu sm" style="margin-top:10px;line-height:1.5">${m.why}</div>
-      <div class="mobhist">${hist.slice().reverse().map((v, i) => `<div><i style="height:${Math.min(100, v / g * 100)}%" class="${v >= g ? 'ok' : ''}"></i><span>${i === 5 ? 'Esta' : (d => d.getDate() + '/' + (d.getMonth() + 1))(new Date(addDays(weekStart(), -7 * (5 - i))))}</span></div>`).join('')}</div></div>`;
-  m.items.forEach((it, i) => { const k = m.id + i, on = !!mobChk[k];
+      <div class="mobhist">${hist.slice().reverse().map((v, i) => `<div><i style="height:${Math.max(3, v)}%" class="${v >= 100 ? 'ok' : ''}"></i><span>${i === 5 ? 'Esta' : (d => d.getDate() + '/' + (d.getMonth() + 1))(new Date(addDays(weekStart(), -7 * (5 - i))))}</span></div>`).join('')}</div></div>`;
+  m.items.forEach((it, i) => { const k = m.id + i, on = mobDoneToday(m, it), wn = mobDays(m, it, weekStart(), Infinity);
     h += `<div class="card mobex ${on ? 'done' : ''}">${it.ph && S.settings.photos !== false ? `<div class="exph"><img src="img/ex/${it.ph}-0.jpg" alt="" loading="lazy" onerror="this.parentNode.remove()"><img class="b" src="img/ex/${it.ph}-1.jpg" alt="" loading="lazy"></div>` : ''}
-      <div class="row" style="align-items:flex-start;gap:12px"><button class="mobchk ${on ? 'on' : ''}" data-a="mobChk" data-k="${k}" aria-label="Hecho">${on ? '✓' : ''}</button><div class="sp"><div class="t" style="font-size:16px">${it.n}</div><div class="sm" style="color:var(--ac);margin-top:2px;font-weight:600">${it.dose}</div>
-      <div class="mu sm" style="margin-top:6px;line-height:1.45">${it.how}</div></div></div>
+      <div class="row" style="align-items:flex-start;gap:12px"><button class="mobchk ${on ? 'on' : ''}" data-a="mobChk" data-id="${m.id}" data-i="${i}" aria-label="${on ? 'Desmarcar' : 'Marcar como hecho hoy'}">${on ? '✓' : ''}</button><div class="sp"><div class="t" style="font-size:16px">${it.n}</div><div class="sm" style="color:var(--ac);margin-top:2px;font-weight:600">${it.dose}</div>
+      <div class="mu sm" style="margin-top:6px;line-height:1.45">${it.how}</div>
+      <div class="row" style="gap:8px;align-items:center;margin-top:8px">${mobDots(wn, g)}<span class="mu sm">${wn}/${g} esta semana${on ? ' · hecho hoy' : ''}</span></div></div></div>
       ${it.t ? `<button class="big mobtimer" data-a="mobTimer" data-k="${k}" data-t="${it.t}" id="mt_${k}">${mobT && mobT.k === k ? '' : `▶ ${it.t} s${it.side ? ' · después cambiá de lado' : ''}`}</button>` : ''}</div>`; });
-  h += td ? `<div class="card row" style="gap:12px">${ico('target', '')}<div class="sp"><div class="t" style="font-size:16px">Hecha hoy</div><div class="mu sm">Ya cuenta para esta semana.</div></div><button class="sm ghost" data-a="mobUndo" data-id="${m.id}">Desmarcar</button></div>`
-    : `<button class="big pri cta" data-a="mobDone" data-id="${m.id}" style="margin-top:6px">Marcar como hecha hoy</button>`;
+  h += tN === m.items.length ? `<div class="card row" style="gap:12px">${ico('target', '')}<div class="sp"><div class="t" style="font-size:16px">Todo hecho hoy</div><div class="mu sm">Cada ejercicio ya cuenta para esta semana.</div></div><button class="sm ghost" data-a="mobAll" data-id="${m.id}" data-k="0">Desmarcar todo</button></div>`
+    : `<p class="mu sm" style="margin-top:4px">Tocá el círculo de cada ejercicio que hagas: se registra solo ese, aunque no hagas la rutina entera.</p><button class="big ${tN ? '' : 'pri cta'}" data-a="mobAll" data-id="${m.id}" data-k="1" style="margin-top:6px">${tN ? `Marcar los ${m.items.length - tN} que faltan` : 'Marcar toda la rutina como hecha hoy'}</button>`;
   return h + `<p class="mu sm" style="margin-top:12px">No cuenta como entrenamiento del gimnasio: no cambia tu racha ni el avance de tu fase.</p>`;
 }
 setInterval(() => { if (!mobT) return; const el = document.getElementById('mt_' + mobT.k), left = Math.ceil((mobT.end - Date.now()) / 1000);
@@ -4267,10 +4280,14 @@ const A = {
   },
   finishNow: () => finishSession(),
   openMob: d => { mobChk = {}; mobT = null; go('mob', d.id); },
-  mobChk: d => { mobChk[d.k] = !mobChk[d.k]; const y = window.scrollY; render(); window.scrollTo(0, y); },
+  mobChk: d => { const m = MOB.find(x => x.id === d.id), it = m && m.items[+d.i]; if (!it) return; mobSplitLegacy(m);
+    if (mobDoneToday(m, it)) mobDel(x => x.r === m.id && x.x === mobKey(it) && x.at >= dayA()); else mobLog().push({ id: uid(), r: m.id, x: mobKey(it), at: Date.now(), u: Date.now() });
+    save(); const y = window.scrollY; render(); window.scrollTo(0, y); },
+  mobAll: d => { const m = MOB.find(x => x.id === d.id); if (!m) return; mobSplitLegacy(m);
+    if (d.k === '1') { m.items.forEach(it => { if (!mobDoneToday(m, it)) mobLog().push({ id: uid(), r: m.id, x: mobKey(it), at: Date.now(), u: Date.now() }); }); toast('¡Bien! Sumada a esta semana'); }
+    else mobDel(x => x.r === m.id && x.at >= dayA());
+    save(); const y = window.scrollY; render(); window.scrollTo(0, y); },
   mobTimer: d => { unlockAudio(); if (mobT && mobT.k === d.k) { mobT = null; const el = document.getElementById('mt_' + d.k); if (el) el.textContent = `▶ ${d.t} s`; return; } mobT = { k: d.k, end: Date.now() + (+d.t) * 1000 }; },
-  mobDone: d => { mobLog().push({ id: uid(), r: d.id, at: Date.now(), u: Date.now() }); save(); mobChk = {}; const y = window.scrollY; render(); window.scrollTo(0, y); toast('¡Bien! Sumada a esta semana'); },
-  mobUndo: d => { const x = mobToday(d.id); if (!x) return; S.mob = mobLog().filter(z => z !== x); S.deleted = [...(S.deleted || []), x.id]; save(); const y = window.scrollY; render(); window.scrollTo(0, y); },
   mobGoal: d => { const m = MOB.find(x => x.id === d.id); S.settings.mobGoal = Object.assign({}, S.settings.mobGoal || {}, { [d.id]: Math.min(7, Math.max(1, mobGoal(m) + +d.k)) }); S.settings.u = Date.now(); save(); const y = window.scrollY; render(); window.scrollTo(0, y); },
   reorgOk: () => { closeModal(); go('train'); },
   reorgUndo: () => { const U = S.reorgUndo; closeModal(); if (!U) return; ask('¿Deshacer la reorganización?', 'Tu rutina vuelve a como estaba antes. Tu progreso no se toca.', 'Deshacer', () => { U.days.forEach(d => { const r = S.routines.find(x => x.id === d.id); if (r) { r.items = d.items; touch(r); } }); S.reorgUndo = null; save(); render(); toast('Volví tu rutina a como estaba'); }); },
