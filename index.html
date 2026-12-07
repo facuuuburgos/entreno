@@ -579,6 +579,12 @@ b.warn{color:#ffb347}
 .clt{width:48px;flex-shrink:0;font-weight:700;font-variant-numeric:tabular-nums}.cldot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
 .clrow.past{opacity:.38}.clrow.nx .clt{color:var(--ac)}.cltag{font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--acd);color:var(--ac)}
 .edc{display:flex;gap:10px;align-items:center;padding:12px 16px;margin-bottom:8px}.edc+.sslink,.edo+.sslink{margin-top:-2px}.edchev{font-size:20px;display:inline-block;transition:transform .2s}.edchev.on{transform:rotate(90deg)}
+.mobdots{display:inline-flex;gap:4px}.mobdots i{width:9px;height:9px;border-radius:50%;background:var(--s3)}.mobdots i.on{background:var(--ac)}
+.mobex.done{opacity:.55}.mobex .exph{margin-bottom:12px}
+.mobchk{width:28px;height:28px;flex-shrink:0;border-radius:50%;border:2px solid var(--mu);background:none;padding:0;font-weight:800;color:#111;font-size:14px}.mobchk.on{background:var(--ac);border-color:var(--ac)}
+.mobtimer{margin-top:12px;background:var(--s2);font-variant-numeric:tabular-nums}
+.mobhist{display:flex;gap:8px;align-items:flex-end;height:64px;margin-top:14px}.mobhist div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px}
+.mobhist i{display:block;width:100%;max-width:26px;min-height:3px;border-radius:6px;background:var(--s3)}.mobhist i.ok{background:var(--ac)}.mobhist span{font-size:11px;color:var(--mu)}
 </style>
 </head>
 <body>
@@ -599,7 +605,7 @@ b.warn{color:#ffb347}
 
 <script>
 'use strict';
-const KEY = 'entreno.v1', VERSION = '9.3';
+const KEY = 'entreno.v1', VERSION = '9.4';
 const $ = s => document.querySelector(s);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1040,6 +1046,7 @@ function mergeData(L, Rm) {
   base.sessions = union(base.sessions, other.sessions).sort((x, y) => x.start - y.start);
   base.exercises = union(base.exercises, other.exercises);
   base.body = union(base.body || [], other.body || []).sort((x, y) => x.date - y.date);
+  base.mob = union(base.mob || [], other.mob || []).sort((x, y) => x.at - y.at);
   base.deleted = [...del].slice(-2000);
   base.active = L.active || null;
   if (base.active) base.active.exercises.forEach(e => e.exerciseId = fix(e.exerciseId));
@@ -2089,6 +2096,67 @@ function reorgNotice(res) {
     <button class="big ghost" data-a="reorgUndo" style="margin-top:8px">Deshacer</button>`);
 }
 
+/* ---------- Movilidad y patadas (flexibilidad, control y equilibrio) ---------- */
+// No cuentan como entrenamientos del gimnasio: se guardan aparte (S.mob) y no cambian el avance de tu fase.
+const MOB = [
+  { id: 'pre', name: 'Antes de entrenar', sub: 'Movilidad dinámica', min: 8, goal: 4, ico: ['bolt', 'orange'],
+    why: 'Calienta la cadera y la prepara para patear. Antes de entrenar conviene movimiento dinámico: el estiramiento largo (más de un minuto por músculo) baja un poco la fuerza y la potencia.',
+    items: [
+      { n: 'Balanceo de pierna adelante y atrás', dose: '10 por pierna', ph: 'front-leg-raises', how: 'Agarrado de algo, balanceá la pierna estirada adelante y atrás, cada vez un poco más alto. Torso derecho.' },
+      { n: 'Balanceo de pierna al costado', dose: '10 por pierna', ph: 'side-leg-raises', how: 'De frente a la pared o una silla, balanceá la pierna hacia afuera y cruzando por delante.' },
+      { n: 'Círculos de cadera', dose: '5 por lado en cada dirección', ph: 'standing-hip-circles', how: 'Rodilla arriba a la altura de la cadera, abrila hacia afuera dibujando un círculo grande y bajala. Después al revés.' },
+      { n: 'Groiners (estocada con manos al piso)', dose: '6 por lado', ph: 'groiners', how: 'Desde posición de flexión, llevá un pie al lado de la mano, bajá la cadera y volvé. Abre aductores y flexores de cadera.' },
+      { n: 'Patada lenta controlada', dose: '5 por pierna', how: 'Patada circular a media altura: subí en 3 segundos, extendé, y volvé en 3 segundos sin apoyar. Altura de a poco.' }] },
+  { id: 'est', name: 'Estiramiento', sub: 'Flexibilidad de piernas y cadera', min: 10, goal: 5, ico: ['target', 'blue'],
+    why: 'Lo más eficiente: unos 10 minutos por semana por músculo ya dan casi toda la mejora. Hacelo después de entrenar o de noche, no antes de entrenar. Llegá hasta donde tira, sin dolor punzante, y aflojá un poco más en cada exhalación.',
+    items: [
+      { n: 'Isquiotibiales acostado', dose: '2 × 45 s por pierna', t: 45, side: 1, ph: 'leg-up-hamstring-stretch', how: 'Acostado, subí una pierna estirada y tirá de atrás del muslo (o con una toalla en el pie). La otra pierna estirada en el piso.' },
+      { n: 'Flexores de cadera arrodillado', dose: '2 × 45 s por pierna', t: 45, side: 1, ph: 'kneeling-hip-flexor', how: 'En estocada con la rodilla de atrás apoyada, apretá el glúteo de esa pierna y llevá la cadera adelante. Torso derecho.' },
+      { n: 'Apertura sentado (aductores)', dose: '2 × 45 s', t: 45, ph: 'the-straddle', how: 'Sentado con las piernas abiertas todo lo que puedas, inclinate adelante con la espalda recta. Es clave para la patada circular.' },
+      { n: 'Glúteo en figura 4', dose: '2 × 45 s por lado', t: 45, side: 1, ph: 'ankle-on-the-knee', how: 'Acostado, tobillo sobre la rodilla contraria y tirá de esa pierna hacia el pecho. Estira glúteo y rotadores de cadera.' }] },
+  { id: 'ctl', name: 'Control y equilibrio', sub: 'Fuerza para patear alto y estabilidad', min: 15, goal: 2, ico: ['shield', 'violet'],
+    why: 'Para patear alto y controlado no alcanza con flexibilidad: hace falta fuerza con la pierna arriba y estabilidad en la pierna de apoyo. Ideal después de tus días de pierna.',
+    items: [
+      { n: 'Pierna arriba sostenida', dose: '3 × 5 s por pierna, adelante y al costado', t: 5, side: 1, how: 'De pie sin agarrarte, subí la pierna estirada lo más alto que puedas con fuerza (no balanceando) y mantenela. Si perdés el equilibrio, apoyá una mano.' },
+      { n: 'Recámara sostenida', dose: '3 × 10 s por pierna', t: 10, side: 1, ph: 'standing-hip-circles', how: 'En guardia, rodilla arriba en posición de patear, cadera girada. Mantené sin moverte.' },
+      { n: 'Patada en cámara lenta', dose: '3 × 4 por pierna', how: 'Subí, extendé y volvé en 5 segundos sin apoyar el pie. Calidad antes que altura.' },
+      { n: 'Peso muerto a una pierna', dose: '3 × 8 por pierna', ph: 'one-legged-deadlift', how: 'Con una mancuerna, inclinate desde la cadera llevando la otra pierna atrás. Estabilidad de la pierna de apoyo y femorales.' },
+      { n: 'Flexión de cadera con polea o banda', dose: '3 × 10 por pierna', ph: 'hip-flexion-with-band', how: 'Polea o banda en el tobillo, subí la rodilla (o la pierna estirada) contra la resistencia. Es la fuerza que usás para levantar la patada.' },
+      { n: 'Equilibrio en una pierna', dose: '3 × 30 s por pierna', t: 30, side: 1, how: 'Progresión: ojos abiertos → ojos cerrados → sobre un almohadón → en puntas de pie.' }] }];
+const mobLog = () => S.mob || (S.mob = []);
+const mobWeek = id => { const ws = weekStart(); return mobLog().filter(x => x.r === id && x.at >= ws).length; };
+const mobToday = id => mobLog().find(x => x.r === id && dayKey(x.at) === dayKey(Date.now()));
+const mobGoal = m => (S.settings.mobGoal || {})[m.id] || m.goal;
+function mobDots(n, g) { return `<span class="mobdots">${Array.from({ length: Math.max(g, n) }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`; }
+function mobCard() {
+  const rows = MOB.map(m => { const n = mobWeek(m.id), g = mobGoal(m);
+    return `<div class="exrow clickable" data-a="openMob" data-id="${m.id}"><div class="sp"><div style="font-weight:600">${m.name}${mobToday(m.id) ? ' <span class="badge ac" style="margin-left:4px">✓ Hoy</span>' : ''}</div><div class="mu sm">${m.sub} · ${m.min} min</div></div>
+      <div style="text-align:right">${mobDots(n, g)}<div class="mu sm" style="margin-top:3px">${n}/${g} esta semana</div></div></div>`; }).join('');
+  return `<h2>Movilidad y patadas</h2><div class="card" style="padding:4px 18px">${rows}</div>`;
+}
+let mobT = null, mobChk = {};
+function vMob() {
+  const m = MOB.find(x => x.id === R.id) || MOB[0], n = mobWeek(m.id), g = mobGoal(m), td = mobToday(m.id), hist = [];
+  for (let k = 0; k < 6; k++) { const ws = addDays(weekStart(), -7 * k), we = addDays(ws, 7); hist.push(mobLog().filter(x => x.r === m.id && x.at >= ws && x.at < we).length); }
+  let h = `<div class="head"><button class="ghost" data-a="back">‹ Volver</button></div><div class="kicker">Movilidad y patadas</div><h1 style="margin-top:6px">${m.name}</h1>
+    <p class="mu sm" style="margin-top:-6px">${m.sub} · ${m.items.length} ejercicios · ~${m.min} min</p>
+    <div class="card"><div class="row" style="align-items:center"><div class="sp"><div class="t" style="font-size:16px">Esta semana: ${n} de ${g}</div><div style="margin-top:6px">${mobDots(n, g)}</div></div>
+      <div class="row" style="gap:6px;align-items:center"><button class="sm" data-a="mobGoal" data-id="${m.id}" data-k="-1" aria-label="Menos">−</button><span class="mu sm" style="min-width:52px;text-align:center">${g} por sem.</span><button class="sm" data-a="mobGoal" data-id="${m.id}" data-k="1" aria-label="Más">+</button></div></div>
+      <div class="mu sm" style="margin-top:10px;line-height:1.5">${m.why}</div>
+      <div class="mobhist">${hist.slice().reverse().map((v, i) => `<div><i style="height:${Math.min(100, v / g * 100)}%" class="${v >= g ? 'ok' : ''}"></i><span>${i === 5 ? 'Esta' : (d => d.getDate() + '/' + (d.getMonth() + 1))(new Date(addDays(weekStart(), -7 * (5 - i))))}</span></div>`).join('')}</div></div>`;
+  m.items.forEach((it, i) => { const k = m.id + i, on = !!mobChk[k];
+    h += `<div class="card mobex ${on ? 'done' : ''}">${it.ph && S.settings.photos !== false ? `<div class="exph"><img src="img/ex/${it.ph}-0.jpg" alt="" loading="lazy" onerror="this.parentNode.remove()"><img class="b" src="img/ex/${it.ph}-1.jpg" alt="" loading="lazy"></div>` : ''}
+      <div class="row" style="align-items:flex-start;gap:12px"><button class="mobchk ${on ? 'on' : ''}" data-a="mobChk" data-k="${k}" aria-label="Hecho">${on ? '✓' : ''}</button><div class="sp"><div class="t" style="font-size:16px">${it.n}</div><div class="sm" style="color:var(--ac);margin-top:2px;font-weight:600">${it.dose}</div>
+      <div class="mu sm" style="margin-top:6px;line-height:1.45">${it.how}</div></div></div>
+      ${it.t ? `<button class="big mobtimer" data-a="mobTimer" data-k="${k}" data-t="${it.t}" id="mt_${k}">${mobT && mobT.k === k ? '' : `▶ ${it.t} s${it.side ? ' · después cambiá de lado' : ''}`}</button>` : ''}</div>`; });
+  h += td ? `<div class="card row" style="gap:12px">${ico('target', '')}<div class="sp"><div class="t" style="font-size:16px">Hecha hoy</div><div class="mu sm">Ya cuenta para esta semana.</div></div><button class="sm ghost" data-a="mobUndo" data-id="${m.id}">Desmarcar</button></div>`
+    : `<button class="big pri cta" data-a="mobDone" data-id="${m.id}" style="margin-top:6px">Marcar como hecha hoy</button>`;
+  return h + `<p class="mu sm" style="margin-top:12px">No cuenta como entrenamiento del gimnasio: no cambia tu racha ni el avance de tu fase.</p>`;
+}
+setInterval(() => { if (!mobT) return; const el = document.getElementById('mt_' + mobT.k), left = Math.ceil((mobT.end - Date.now()) / 1000);
+  if (left <= 0) { mobT = null; try { beep(); if (navigator.vibrate) navigator.vibrate(300); } catch (e) {} if (el) el.textContent = '✓ Listo · tocá para repetir'; return; }
+  if (el) el.textContent = `⏱ ${left} s · tocá para frenar`; }, 250);
+
 /* ---------- Navegación ---------- */
 let R = { view: S.active ? 'workout' : (cloudOn() && !AUTH && !S.skipWelcome ? 'welcome' : 'home'), id: null, from: 'home' };
 let draft = null, editHist = false, peek = false, metric = 'ent', fresh = null;
@@ -2176,7 +2244,7 @@ window.addEventListener('resize', () => { measureSat(); navScroll(); });
 window.addEventListener('orientationchange', () => setTimeout(measureSat, 300));
 function render() {
   try { seedBio(); } catch (e) {}
-  const views = { program: vProgram, week: vWeek, phase: vPhase, streak: vStreak, consistency: vConsistency, welcome: vWelcome, profile: vProfile, exercises: vExercises, log: vLog, home: vHome, train: vTrain, edit: vEdit, progress: vProgress, exercise: vExercise, coach: vCoach, maxes: vMaxes, compare: vCompare, analysis: vAnalysis, muscles: vMuscles, muscle: vMuscle, body: vBody, history: vHistory, session: vSession, settings: vSettings, workout: vWorkout, classes: vClasses };
+  const views = { mob: vMob, program: vProgram, week: vWeek, phase: vPhase, streak: vStreak, consistency: vConsistency, welcome: vWelcome, profile: vProfile, exercises: vExercises, log: vLog, home: vHome, train: vTrain, edit: vEdit, progress: vProgress, exercise: vExercise, coach: vCoach, maxes: vMaxes, compare: vCompare, analysis: vAnalysis, muscles: vMuscles, muscle: vMuscle, body: vBody, history: vHistory, session: vSession, settings: vSettings, workout: vWorkout, classes: vClasses };
   const app = $('#app');
   app.innerHTML = (views[R.view] || vHome)();
   buildNav(app);
@@ -2191,7 +2259,7 @@ function render() {
   } else lastCur = null;
   if (bumpF) { const el = document.querySelector(`[data-f="${bumpF}"]`); if (el) el.classList.add('bump'); bumpF = null; }
   justDone = null;
-  const tabOf = { week: R.from === 'home' ? 'home' : 'train', session: 'history', exercise: 'progress', coach: 'progress', maxes: 'progress', compare: 'progress', analysis: 'progress', muscles: 'progress', muscle: 'progress', body: 'progress', edit: 'train', log: 'history', profile: 'settings', exercises: 'train', consistency: 'home', streak: 'home', classes: 'home', program: 'train', phase: 'train' };
+  const tabOf = { mob: 'train', week: R.from === 'home' ? 'home' : 'train', session: 'history', exercise: 'progress', coach: 'progress', maxes: 'progress', compare: 'progress', analysis: 'progress', muscles: 'progress', muscle: 'progress', body: 'progress', edit: 'train', log: 'history', profile: 'settings', exercises: 'train', consistency: 'home', streak: 'home', classes: 'home', program: 'train', phase: 'train' };
   const tabView = tabOf[R.view] || R.view;
   $('#tabs').style.display = ['workout', 'edit', 'log', 'welcome'].includes(R.view) ? 'none' : 'flex';
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === tabView));
@@ -2493,6 +2561,7 @@ function vTrain() {
     h += `<h2>${c ? 'Rutinas sueltas' : 'Tus rutinas'}</h2>`;
     loose.forEach(r => h += `<div class="card row"><div class="sp clickable" data-a="openDay" data-id="${r.id}"><div class="t">${esc(r.name)}</div><div class="mu sm">${r.items.length} ejercicios</div></div><button data-a="start" data-id="${r.id}">Empezar</button></div>`);
   }
+  h += mobCard();
   h += `<div class="row" style="gap:8px;margin-top:8px"><button class="big sp" style="background:var(--s1)" data-a="startFree">Sesión libre</button><button class="big sp" style="background:var(--s1)" data-a="logPast">Registrar pasado</button></div>`;
   if (others.length) {
     h += `<h2>Otros programas</h2>`;
@@ -3669,7 +3738,7 @@ const A = {
   exDel: d => ask('Eliminar ejercicio', 'Se quita de tu biblioteca. Los entrenamientos pasados donde lo hiciste se conservan.', 'Eliminar', () => {
     S.exercises = S.exercises.filter(x => x.id !== d.id); S.deleted.push(d.id); save(); render();
   }, true),
-  back: () => { if (R.view === 'muscle') { go('muscles'); return; } if (['coach', 'muscles', 'body', 'maxes', 'compare', 'analysis'].includes(R.view)) { go('progress'); return; } const to = R.from && R.from !== R.view && R.from !== 'workout' ? R.from : (R.view === 'exercise' ? 'progress' : 'history'); fresh = null; go(to); },
+  back: () => { if (R.view === 'mob') { mobT = null; go('train'); return; } if (R.view === 'muscle') { go('muscles'); return; } if (['coach', 'muscles', 'body', 'maxes', 'compare', 'analysis'].includes(R.view)) { go('progress'); return; } const to = R.from && R.from !== R.view && R.from !== 'workout' ? R.from : (R.view === 'exercise' ? 'progress' : 'history'); fresh = null; go(to); },
   metric: d => { metric = d.k; const y = window.scrollY; render(); window.scrollTo(0, y); },
   resume: () => go('workout'),
   start: d => {
@@ -4181,6 +4250,12 @@ const A = {
     ask('Terminar entrenamiento', `${dn} series completadas.${pend ? ` Las ${pend} pendientes no se guardarán.` : ''}${late ? ` Como hubo mucho tiempo sin actividad, lo cierro a las ${fmtTime(re)}, después de tu última serie.` : ''}`, 'Terminar y guardar', () => finishSession());
   },
   finishNow: () => finishSession(),
+  openMob: d => { mobChk = {}; mobT = null; go('mob', d.id); },
+  mobChk: d => { mobChk[d.k] = !mobChk[d.k]; const y = window.scrollY; render(); window.scrollTo(0, y); },
+  mobTimer: d => { unlockAudio(); if (mobT && mobT.k === d.k) { mobT = null; const el = document.getElementById('mt_' + d.k); if (el) el.textContent = `▶ ${d.t} s`; return; } mobT = { k: d.k, end: Date.now() + (+d.t) * 1000 }; },
+  mobDone: d => { mobLog().push({ id: uid(), r: d.id, at: Date.now(), u: Date.now() }); save(); mobChk = {}; const y = window.scrollY; render(); window.scrollTo(0, y); toast('¡Bien! Sumada a esta semana'); },
+  mobUndo: d => { const x = mobToday(d.id); if (!x) return; S.mob = mobLog().filter(z => z !== x); S.deleted = [...(S.deleted || []), x.id]; save(); const y = window.scrollY; render(); window.scrollTo(0, y); },
+  mobGoal: d => { const m = MOB.find(x => x.id === d.id); S.settings.mobGoal = Object.assign({}, S.settings.mobGoal || {}, { [d.id]: Math.min(7, Math.max(1, mobGoal(m) + +d.k)) }); S.settings.u = Date.now(); save(); const y = window.scrollY; render(); window.scrollTo(0, y); },
   reorgOk: () => { closeModal(); go('train'); },
   reorgUndo: () => { const U = S.reorgUndo; closeModal(); if (!U) return; ask('¿Deshacer la reorganización?', 'Tu rutina vuelve a como estaba antes. Tu progreso no se toca.', 'Deshacer', () => { U.days.forEach(d => { const r = S.routines.find(x => x.id === d.id); if (r) { r.items = d.items; touch(r); } }); S.reorgUndo = null; save(); render(); toast('Volví tu rutina a como estaba'); }); },
   staleEnd: () => { const a = S.active; closeModal(); if (!a) return; finishSession(lastActOf(a) + 120000); },
